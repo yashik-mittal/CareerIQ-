@@ -1,53 +1,149 @@
 
-from resume_processor.extractor import extract_text_from_pdf
-
-from resume_processor.text_preprocessor import clean_resume_text
-
-from resume_processor.section_detector import detect_resume_sections
-
-from resume_processor.resume_skill_analyzer import analyze_resume_skills
+import resume_processor.resume_skill_analyzer as analyzer
 
 
-# STEP 1: Extract resume text
-resume_path = "datasets/sample_resume.pdf"
+def test_output_structure():
+    result = analyzer.analyze_resume_skills({})
 
-resume_text = extract_text_from_pdf(resume_path)
-
-
-# STEP 2: Clean resume text
-cleaned_text = clean_resume_text(resume_text)
-
-
-# STEP 3: Detect resume sections
-sections = detect_resume_sections(cleaned_text)
+    assert "skills" in result
+    assert "categorized_skills" in result
+    assert "total_skills" in result
+    assert "section_found" in result
 
 
-# STEP 4: Analyze Technical Skills section
-result = analyze_resume_skills(sections)
+def test_missing_technical_section():
+    result = analyzer.analyze_resume_skills({})
+
+    assert result["skills"] == []
+    assert result["categorized_skills"] == {}
+    assert result["total_skills"] == 0
+    assert result["section_found"] is False
 
 
-# STEP 5: Display results
-print("\n========== RESUME SKILL ANALYSIS ==========")
+def test_empty_technical_section():
+    result = analyzer.analyze_resume_skills({
+        "Technical Skills": ""
+    })
 
-print("\nTechnical Skills Section Found:")
-
-print(result["section_found"])
-
-
-print("\nExtracted Skills:")
-
-print(result["skills"])
+    assert result["section_found"] is False
+    assert result["total_skills"] == 0
 
 
-print("\nCategorized Skills:")
+def test_whitespace_technical_section():
+    result = analyzer.analyze_resume_skills({
+        "Technical Skills": "   "
+    })
 
-for category, skills in result["categorized_skills"].items():
-
-    print("\n", category)
-
-    print(skills)
+    assert result["section_found"] is False
+    assert result["skills"] == []
 
 
-print("\nTotal Technical Skills:")
+def test_extract_skills(monkeypatch):
+    monkeypatch.setattr(
+        analyzer,
+        "extract_skills",
+        lambda text: ["Python", "Java", "SQL"]
+    )
 
-print(result["total_skills"])
+    result = analyzer.analyze_resume_skills({
+        "Technical Skills": "Python Java SQL"
+    })
+
+    assert result["skills"] == ["Python", "Java", "SQL"]
+
+
+def test_categorize_extracted_skills(monkeypatch):
+    monkeypatch.setattr(
+        analyzer,
+        "extract_skills",
+        lambda text: ["Python", "SQL"]
+    )
+
+    monkeypatch.setattr(
+        analyzer,
+        "categorize_skills",
+        lambda skills: {
+            "Programming Languages": ["Python"],
+            "Databases": ["SQL"]
+        }
+    )
+
+    result = analyzer.analyze_resume_skills({
+        "Technical Skills": "Python SQL"
+    })
+
+    assert result["categorized_skills"] == {
+        "Programming Languages": ["Python"],
+        "Databases": ["SQL"]
+    }
+
+
+def test_total_skills_count(monkeypatch):
+    monkeypatch.setattr(
+        analyzer,
+        "extract_skills",
+        lambda text: ["Python", "Java", "SQL"]
+    )
+
+    result = analyzer.analyze_resume_skills({
+        "Technical Skills": "Python Java SQL"
+    })
+
+    assert result["total_skills"] == 3
+
+
+def test_section_found_true(monkeypatch):
+    monkeypatch.setattr(
+        analyzer,
+        "extract_skills",
+        lambda text: ["Python"]
+    )
+
+    result = analyzer.analyze_resume_skills({
+        "Technical Skills": "Python"
+    })
+
+    assert result["section_found"] is True
+
+
+def test_other_sections_are_ignored(monkeypatch):
+    monkeypatch.setattr(
+        analyzer,
+        "extract_skills",
+        lambda text: ["Java"] if text == "Java" else []
+    )
+
+    result = analyzer.analyze_resume_skills({
+        "Projects": "Python",
+        "Work Experience": "SQL",
+        "Technical Skills": "Java"
+    })
+
+    assert result["skills"] == ["Java"]
+    assert result["total_skills"] == 1
+
+
+def test_categorization_receives_extracted_skills(monkeypatch):
+    captured = {}
+
+    monkeypatch.setattr(
+        analyzer,
+        "extract_skills",
+        lambda text: ["Python", "SQL"]
+    )
+
+    def fake_categorize(skills):
+        captured["skills"] = skills
+        return {"Other Skills": skills}
+
+    monkeypatch.setattr(
+        analyzer,
+        "categorize_skills",
+        fake_categorize
+    )
+
+    analyzer.analyze_resume_skills({
+        "Technical Skills": "Python SQL"
+    })
+
+    assert captured["skills"] == ["Python", "SQL"]

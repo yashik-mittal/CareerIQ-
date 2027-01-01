@@ -1,66 +1,112 @@
 
-from resume_processor.skill_gap_analyzer import analyze_skill_gaps
+import resume_processor.skill_gap_analyzer as skill_gap_analyzer
 
 
-# Sample missing skills
-missing_skills = [
-    "Excel",
-    "Power BI",
-    "Seaborn",
-    "Tableau"
-]
+def test_empty_missing_skills():
+    result = skill_gap_analyzer.analyze_skill_gaps([])
+
+    assert result["total_missing_skills"] == 0
+    assert result["high_priority"] == []
+    assert result["medium_priority"] == []
+    assert result["low_priority"] == []
+    assert result["learning_plan"] == []
 
 
-# STEP 1: Analyze skill gaps
-result = analyze_skill_gaps(missing_skills)
+def test_total_missing_skills_count():
+    result = skill_gap_analyzer.analyze_skill_gaps(
+        ["Excel", "Power BI", "SQL"]
+    )
+
+    assert result["total_missing_skills"] == 3
 
 
-# STEP 2: Display total missing skills
-print("\n========== SKILL GAP ANALYSIS ==========")
+def test_learning_plan_generated():
+    result = skill_gap_analyzer.analyze_skill_gaps(["Excel"])
 
-print(
-    "Total Missing Skills:",
-    result["total_missing_skills"]
-)
+    assert len(result["learning_plan"]) == 1
+    assert result["learning_plan"][0]["skill"] == "Excel"
 
 
-# STEP 3: Display high-priority skills
-print("\nHIGH PRIORITY SKILLS")
+def test_high_priority_group(monkeypatch):
+    monkeypatch.setattr(
+        skill_gap_analyzer,
+        "recommend_learning",
+        lambda skills: [
+            {"skill": "Excel", "priority": "High"}
+        ]
+    )
 
-for skill in result["high_priority"]:
+    result = skill_gap_analyzer.analyze_skill_gaps(["Excel"])
 
-    print("\nSkill:", skill["skill"])
-
-    print("Topics:", skill["topics"])
-
-    print("Duration:", skill["duration"])
-
-
-# STEP 4: Display medium-priority skills
-print("\nMEDIUM PRIORITY SKILLS")
-
-for skill in result["medium_priority"]:
-
-    print("\nSkill:", skill["skill"])
-
-    print("Topics:", skill["topics"])
-
-    print("Duration:", skill["duration"])
+    assert len(result["high_priority"]) == 1
+    assert result["high_priority"][0]["skill"] == "Excel"
 
 
-# STEP 5: Display low-priority skills
-print("\nLOW PRIORITY SKILLS")
+def test_medium_priority_group(monkeypatch):
+    monkeypatch.setattr(
+        skill_gap_analyzer,
+        "recommend_learning",
+        lambda skills: [
+            {"skill": "Docker", "priority": "Medium"}
+        ]
+    )
 
-for skill in result["low_priority"]:
+    result = skill_gap_analyzer.analyze_skill_gaps(["Docker"])
 
-    print("\nSkill:", skill["skill"])
-
-    print("Topics:", skill["topics"])
-
-    print("Duration:", skill["duration"])
+    assert len(result["medium_priority"]) == 1
+    assert result["medium_priority"][0]["skill"] == "Docker"
 
 
-# STEP 6: Display complete learning plan
-print("\n========== COMPLETE LEARNING PLAN ==========")
+def test_low_priority_group(monkeypatch):
+    monkeypatch.setattr(
+        skill_gap_analyzer,
+        "recommend_learning",
+        lambda skills: [
+            {"skill": "HTML", "priority": "Low"}
+        ]
+    )
 
-print(result["learning_plan"])
+    result = skill_gap_analyzer.analyze_skill_gaps(["HTML"])
+
+    assert len(result["low_priority"]) == 1
+    assert result["low_priority"][0]["skill"] == "HTML"
+
+
+def test_multiple_priority_groups(monkeypatch):
+    monkeypatch.setattr(
+        skill_gap_analyzer,
+        "recommend_learning",
+        lambda skills: [
+            {"skill": "Excel", "priority": "High"},
+            {"skill": "Docker", "priority": "Medium"},
+            {"skill": "HTML", "priority": "Low"}
+        ]
+    )
+
+    result = skill_gap_analyzer.analyze_skill_gaps(
+        ["Excel", "Docker", "HTML"]
+    )
+
+    assert len(result["high_priority"]) == 1
+    assert len(result["medium_priority"]) == 1
+    assert len(result["low_priority"]) == 1
+    assert result["total_missing_skills"] == 3
+
+
+def test_learning_plan_contains_all_recommendations(monkeypatch):
+    recommendations = [
+        {"skill": "Excel", "priority": "High"},
+        {"skill": "Docker", "priority": "Medium"}
+    ]
+
+    monkeypatch.setattr(
+        skill_gap_analyzer,
+        "recommend_learning",
+        lambda skills: recommendations
+    )
+
+    result = skill_gap_analyzer.analyze_skill_gaps(
+        ["Excel", "Docker"]
+    )
+
+    assert result["learning_plan"] == recommendations

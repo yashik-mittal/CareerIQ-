@@ -1,79 +1,172 @@
 
+from unittest.mock import patch
+
 from resume_processor.career_intelligence_report import (
     generate_career_intelligence_report
 )
 
 
-resume_path = "datasets/sample_resume.pdf"
-
-report = generate_career_intelligence_report(resume_path)
-
-
-print("\n==========================================")
-print("       CAREER INTELLIGENCE REPORT")
-print("==========================================")
-
-
-# 1. Candidate Skills
-print("\nCANDIDATE SKILLS")
-print("------------------------------------------")
-
-for skill in report["candidate_skills"]:
-    print("-", skill)
-
-
-# 2. Career Recommendations
-print("\nCAREER ROLE RANKINGS")
-print("------------------------------------------")
-
-for index, role in enumerate(
-    report["career_recommendations"], start=1
+@patch("resume_processor.career_intelligence_report.analyze_skill_gaps")
+@patch("resume_processor.career_intelligence_report.recommend_career")
+@patch("resume_processor.career_intelligence_report.extract_skills")
+@patch("resume_processor.career_intelligence_report.extract_text_from_pdf")
+def test_complete_career_report(
+    mock_extract_text,
+    mock_extract_skills,
+    mock_recommend,
+    mock_skill_gaps
 ):
-    print(f"\nRank {index}")
-    print("Role:", role["job_role"])
-    print("Match Score:", role["final_score"], "%")
-    print("Category:", role["category"])
-    print("Matched Skills:", role["matched_skills"])
-    print("Missing Skills:", role["missing_skills"])
+    mock_extract_text.return_value = "Python Java SQL"
+    mock_extract_skills.return_value = ["Python", "Java", "SQL"]
+
+    best_match = {
+        "job_role": "Data Analyst",
+        "missing_skills": ["Power BI"]
+    }
+
+    recommendations = [best_match]
+
+    mock_recommend.return_value = {
+        "recommendations": recommendations,
+        "best_match": best_match
+    }
+
+    mock_skill_gaps.return_value = {
+        "total_missing_skills": 1
+    }
+
+    result = generate_career_intelligence_report("sample.pdf")
+
+    assert result["candidate_skills"] == ["Python", "Java", "SQL"]
+    assert result["career_recommendations"] == recommendations
+    assert result["best_match"] == best_match
+    assert result["skill_gap_analysis"]["total_missing_skills"] == 1
+
+    mock_extract_text.assert_called_once_with("sample.pdf")
+    mock_extract_skills.assert_called_once_with("Python Java SQL")
+    mock_recommend.assert_called_once_with(
+        "Python Java SQL",
+        ["Python", "Java", "SQL"]
+    )
+    mock_skill_gaps.assert_called_once_with(["Power BI"])
 
 
-# 3. Best Career Match
-best_match = report["best_match"]
+@patch("resume_processor.career_intelligence_report.analyze_skill_gaps")
+@patch("resume_processor.career_intelligence_report.recommend_career")
+@patch("resume_processor.career_intelligence_report.extract_skills")
+@patch("resume_processor.career_intelligence_report.extract_text_from_pdf")
+def test_report_without_best_match(
+    mock_extract_text,
+    mock_extract_skills,
+    mock_recommend,
+    mock_skill_gaps
+):
+    mock_extract_text.return_value = "Some resume text"
+    mock_extract_skills.return_value = ["Python"]
 
-print("\nBEST CAREER MATCH")
-print("------------------------------------------")
+    mock_recommend.return_value = {
+        "recommendations": [],
+        "best_match": None
+    }
 
-if best_match:
-    print("Recommended Role:", best_match["job_role"])
-    print("Final Match Score:", best_match["final_score"], "%")
-    print("Match Category:", best_match["category"])
-else:
-    print("No suitable career role was found.")
+    mock_skill_gaps.return_value = {
+        "total_missing_skills": 0
+    }
 
+    result = generate_career_intelligence_report("sample.pdf")
 
-# 4. Skill Gap Analysis
-skill_gap = report["skill_gap_analysis"]
+    assert result["best_match"] is None
+    assert result["career_recommendations"] == []
 
-print("\nSKILL GAP ANALYSIS")
-print("------------------------------------------")
-
-print("Total Missing Skills:", skill_gap["total_missing_skills"])
-
-
-# 5. Personalized Learning Plan
-print("\nPERSONALIZED LEARNING PLAN")
-print("------------------------------------------")
-
-for priority in ["high_priority", "medium_priority", "low_priority"]:
-
-    print("\n", priority.replace("_", " ").upper())
-
-    for item in skill_gap[priority]:
-        print("\nSkill:", item["skill"])
-        print("Topics:", item["topics"])
-        print("Duration:", item["duration"])
+    mock_skill_gaps.assert_called_once_with([])
 
 
-print("\n==========================================")
-print("       REPORT GENERATED SUCCESSFULLY")
-print("==========================================")
+@patch("resume_processor.career_intelligence_report.analyze_skill_gaps")
+@patch("resume_processor.career_intelligence_report.recommend_career")
+@patch("resume_processor.career_intelligence_report.extract_skills")
+@patch("resume_processor.career_intelligence_report.extract_text_from_pdf")
+def test_report_with_empty_skills(
+    mock_extract_text,
+    mock_extract_skills,
+    mock_recommend,
+    mock_skill_gaps
+):
+    mock_extract_text.return_value = ""
+    mock_extract_skills.return_value = []
+
+    mock_recommend.return_value = {
+        "recommendations": [],
+        "best_match": None
+    }
+
+    mock_skill_gaps.return_value = {
+        "total_missing_skills": 0
+    }
+
+    result = generate_career_intelligence_report("sample.pdf")
+
+    assert result["candidate_skills"] == []
+    assert result["best_match"] is None
+    assert result["skill_gap_analysis"]["total_missing_skills"] == 0
+
+
+@patch("resume_processor.career_intelligence_report.analyze_skill_gaps")
+@patch("resume_processor.career_intelligence_report.recommend_career")
+@patch("resume_processor.career_intelligence_report.extract_skills")
+@patch("resume_processor.career_intelligence_report.extract_text_from_pdf")
+def test_skill_gap_analysis_uses_best_match_missing_skills(
+    mock_extract_text,
+    mock_extract_skills,
+    mock_recommend,
+    mock_skill_gaps
+):
+    mock_extract_text.return_value = "Python"
+    mock_extract_skills.return_value = ["Python"]
+
+    best_match = {
+        "job_role": "ML Engineer",
+        "missing_skills": ["TensorFlow", "PyTorch"]
+    }
+
+    mock_recommend.return_value = {
+        "recommendations": [best_match],
+        "best_match": best_match
+    }
+
+    mock_skill_gaps.return_value = {"total_missing_skills": 2}
+
+    generate_career_intelligence_report("sample.pdf")
+
+    mock_skill_gaps.assert_called_once_with(
+        ["TensorFlow", "PyTorch"]
+    )
+
+
+@patch("resume_processor.career_intelligence_report.analyze_skill_gaps")
+@patch("resume_processor.career_intelligence_report.recommend_career")
+@patch("resume_processor.career_intelligence_report.extract_skills")
+@patch("resume_processor.career_intelligence_report.extract_text_from_pdf")
+def test_report_contains_all_required_keys(
+    mock_extract_text,
+    mock_extract_skills,
+    mock_recommend,
+    mock_skill_gaps
+):
+    mock_extract_text.return_value = "Java"
+    mock_extract_skills.return_value = ["Java"]
+
+    mock_recommend.return_value = {
+        "recommendations": [],
+        "best_match": None
+    }
+
+    mock_skill_gaps.return_value = {}
+
+    result = generate_career_intelligence_report("sample.pdf")
+
+    assert set(result.keys()) == {
+        "candidate_skills",
+        "career_recommendations",
+        "best_match",
+        "skill_gap_analysis"
+    }

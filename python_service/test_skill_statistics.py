@@ -1,49 +1,88 @@
 
-from resume_processor.skill_extractor import extract_skills
-
-from resume_processor.skill_categorizer import categorize_skills
-
 from resume_processor.skill_statistics import generate_skill_statistics
 
 
-sample_text = """
-I know Java, Python, OOP, Data Structures,
-SQL, MySQL, Pandas, NumPy, Machine Learning,
-Power BI, Excel, Spring Boot, React, Git and Docker.
-"""
+def test_total_skills():
+    data = {
+        "Programming": ["Java", "Python"],
+        "Database": ["SQL"]
+    }
+
+    result = generate_skill_statistics(data)
+
+    assert result["total_skills"] == 3
 
 
-# STEP 1: Extract skills
-skills = extract_skills(sample_text)
+def test_category_counts():
+    data = {
+        "Programming": ["Java", "Python"],
+        "Database": ["SQL", "MySQL"]
+    }
+
+    result = generate_skill_statistics(data)
+
+    assert result["category_counts"] == {
+        "Programming": 2,
+        "Database": 2
+    }
 
 
-# STEP 2: Categorize skills
-categorized_skills = categorize_skills(skills)
+def test_category_percentages():
+    data = {
+        "Programming": ["Java", "Python"],
+        "Database": ["SQL", "MySQL"]
+    }
+
+    result = generate_skill_statistics(data)
+
+    assert result["category_percentages"] == {
+        "Programming": 50.0,
+        "Database": 50.0
+    }
 
 
-# STEP 3: Generate statistics
-statistics = generate_skill_statistics(categorized_skills)
+def test_strongest_category():
+    data = {
+        "Programming": ["Java", "Python", "C++"],
+        "Database": ["SQL"]
+    }
+
+    result = generate_skill_statistics(data)
+
+    assert result["strongest_category"] == "Programming"
 
 
-# STEP 4: Display statistics
-print("\n========== CANDIDATE SKILL STATISTICS ==========")
+def test_empty_input():
+    result = generate_skill_statistics({})
 
-print("\nTotal Skills:", statistics["total_skills"])
-
-print("\nCategory-wise Skill Count:")
-
-for category, count in statistics["category_counts"].items():
-
-    print(category, ":", count)
+    assert result["total_skills"] == 0
+    assert result["category_counts"] == {}
+    assert result["category_percentages"] == {}
+    assert result["strongest_category"] == "No Skills Found"
 
 
-print("\nCategory-wise Percentage:")
+def test_category_with_empty_skills():
+    data = {
+        "Programming": [],
+        "Database": []
+    }
 
-for category, percentage in statistics["category_percentages"].items():
+    result = generate_skill_statistics(data)
 
-    print(category, ":", percentage, "%")
+    assert result["total_skills"] == 0
+    assert result["category_percentages"] == {
+        "Programming": 0,
+        "Database": 0
+    }
 
 
-print("\nStrongest Skill Category:")
+def test_percentage_rounding():
+    data = {
+        "Programming": ["Java", "Python"],
+        "Database": ["SQL"]
+    }
 
-print(statistics["strongest_category"])
+    result = generate_skill_statistics(data)
+
+    assert result["category_percentages"]["Programming"] == 66.67
+    assert result["category_percentages"]["Database"] == 33.33

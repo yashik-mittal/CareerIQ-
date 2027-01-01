@@ -1,8 +1,10 @@
 
 package com.careerintelligence.career_backend.security;
 
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -14,9 +16,22 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
-    public SecurityConfig(
-            JwtAuthenticationFilter jwtAuthenticationFilter) {
+    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+    }
+
+    // Prevent Spring Boot from registering the JWT filter twice.
+    @Bean
+    public FilterRegistrationBean<JwtAuthenticationFilter>
+            jwtFilterRegistration() {
+
+        FilterRegistrationBean<JwtAuthenticationFilter> registration =
+                new FilterRegistrationBean<>();
+
+        registration.setFilter(jwtAuthenticationFilter);
+        registration.setEnabled(false);
+
+        return registration;
     }
 
     @Bean
@@ -46,21 +61,19 @@ public class SecurityConfig {
             )
 
             .authorizeHttpRequests(auth -> auth
-                // Public authentication endpoints
                 .requestMatchers("/api/auth/**").permitAll()
 
-                // Public health-check endpoints
                 .requestMatchers(
+                    HttpMethod.GET,
                     "/",
                     "/health",
+                    "/api/health",
                     "/api/python-health"
                 ).permitAll()
 
-                // All other endpoints require authentication
                 .anyRequest().authenticated()
             )
 
-            // Register JWT authentication filter
             .addFilterBefore(
                 jwtAuthenticationFilter,
                 UsernamePasswordAuthenticationFilter.class

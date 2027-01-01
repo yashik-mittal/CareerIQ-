@@ -1,138 +1,152 @@
 
-from resume_processor.advanced_career_intelligence import (
-    generate_advanced_career_intelligence
-)
-
-from resume_processor.career_visualizer import (
-    visualize_career_recommendations
-)
+from resume_processor import advanced_career_intelligence as career
 
 
-resume_path = "datasets/sample_resume.pdf"
+def test_generate_report_with_best_match(monkeypatch):
 
-report = generate_advanced_career_intelligence(resume_path)
+    resume_analysis = {
+        "resume_text": "Python SQL Machine Learning",
+        "all_skills": ["Python", "SQL"],
+        "statistics": {"total": 2},
+        "skill_context": {"technical": ["Python", "SQL"]},
+        "skill_strength": {"overall_strength": 75}
+    }
 
+    career_result = {
+        "recommendations": [{"job_role": "Data Analyst"}],
+        "best_match": {
+            "job_role": "Data Analyst",
+            "missing_skills": ["Excel"]
+        }
+    }
 
-print("\n========================================")
-print("       CAREER INTELLIGENCE PLATFORM")
-print("========================================")
+    gap_result = {
+        "total_missing_skills": 1,
+        "high_priority": [{"skill": "Excel"}],
+        "medium_priority": [],
+        "low_priority": [],
+        "learning_plan": []
+    }
 
+    monkeypatch.setattr(
+        career,
+        "analyze_resume",
+        lambda path: resume_analysis
+    )
 
-print("\nCANDIDATE SKILLS:")
-print(report["candidate_skills"])
+    monkeypatch.setattr(
+        career,
+        "recommend_career",
+        lambda text, skills: career_result
+    )
 
-print("\nTOTAL SKILLS:")
-print(report["total_skills"])
+    monkeypatch.setattr(
+        career,
+        "analyze_skill_gaps",
+        lambda skills: gap_result
+    )
 
+    report = career.generate_advanced_career_intelligence(
+        "sample.pdf"
+    )
 
-print("\nCANDIDATE SKILL STRENGTH:")
-print(report["skill_strength"]["overall_strength"], "%")
-
-print("\nSTRONG SKILLS:")
-print(report["skill_strength"]["strong_skills"])
-
-print("\nDEVELOPING SKILLS:")
-print(report["skill_strength"]["developing_skills"])
-
-print("\nBASIC SKILLS:")
-print(report["skill_strength"]["basic_skills"])
-
-
-print("\n========================================")
-print("       CAREER RECOMMENDATIONS")
-print("========================================")
-
-
-for index, role in enumerate(
-    report["career_recommendations"],
-    start=1
-):
-
-    print("\nRank:", index)
-
-    print("Job Role:", role["job_role"])
-
-    print("Final Score:", role["final_score"], "%")
-
-    print("Skill Score:", role["skill_score"], "%")
-
-    print("TF-IDF Score:", role["semantic_score"], "%")
-
-    print("Context Score:", role["context_score"], "%")
-
-    print("Category:", role["category"])
-
-
-print("\n========================================")
-print("          BEST CAREER MATCH")
-print("========================================")
+    assert report["candidate_skills"] == ["Python", "SQL"]
+    assert report["total_skills"] == 2
+    assert report["career_recommendations"] == career_result["recommendations"]
+    assert report["best_match"] == career_result["best_match"]
+    assert report["skill_gap_analysis"] == gap_result
 
 
-best_match = report["best_match"]
+def test_generate_report_without_best_match(monkeypatch):
 
-if best_match:
+    resume_analysis = {
+        "resume_text": "Python",
+        "all_skills": ["Python"],
+        "statistics": {},
+        "skill_context": {},
+        "skill_strength": {}
+    }
 
-    print("Recommended Role:", best_match["job_role"])
+    career_result = {
+        "recommendations": [],
+        "best_match": None
+    }
 
-    print("Match Score:", best_match["final_score"], "%")
+    gap_result = {
+        "total_missing_skills": 0,
+        "high_priority": [],
+        "medium_priority": [],
+        "low_priority": [],
+        "learning_plan": []
+    }
 
-    print("Matched Skills:", best_match["matched_skills"])
+    monkeypatch.setattr(
+        career,
+        "analyze_resume",
+        lambda path: resume_analysis
+    )
 
-    print("Missing Skills:", best_match["missing_skills"])
+    monkeypatch.setattr(
+        career,
+        "recommend_career",
+        lambda text, skills: career_result
+    )
 
-else:
+    captured_skills = []
 
-    print("No career match available.")
+    def mock_skill_gaps(skills):
+        captured_skills.append(skills)
+        return gap_result
 
+    monkeypatch.setattr(
+        career,
+        "analyze_skill_gaps",
+        mock_skill_gaps
+    )
 
-print("\n========================================")
-print("          SKILL GAP ANALYSIS")
-print("========================================")
+    report = career.generate_advanced_career_intelligence(
+        "sample.pdf"
+    )
 
-
-gap = report["skill_gap_analysis"]
-
-print("Total Missing Skills:", gap["total_missing_skills"])
-
-print("\nHIGH PRIORITY:")
-for skill in gap["high_priority"]:
-    print(skill["skill"], "-", skill["duration"])
-
-print("\nMEDIUM PRIORITY:")
-for skill in gap["medium_priority"]:
-    print(skill["skill"], "-", skill["duration"])
-
-print("\nLOW PRIORITY:")
-for skill in gap["low_priority"]:
-    print(skill["skill"], "-", skill["duration"])
-
-
-print("\n========================================")
-print("       PERSONALIZED LEARNING PLAN")
-print("========================================")
-
-
-for skill in gap["learning_plan"]:
-
-    print("\nSkill:", skill["skill"])
-
-    print("Priority:", skill["priority"])
-
-    print("Topics:", skill["topics"])
-
-    print("Duration:", skill["duration"])
-
-
-print("\n========================================")
-print("       GENERATING VISUALIZATIONS")
-print("========================================")
+    assert report["best_match"] is None
+    assert report["career_recommendations"] == []
+    assert captured_skills == [[]]
+    assert report["skill_gap_analysis"] == gap_result
 
 
-visualize_career_recommendations(
-    report["career_recommendations"]
-)
+def test_resume_path_is_passed_to_analyzer(monkeypatch):
 
+    captured = []
 
-print("\n========================================")
-print("       ANALYSIS COMPLETED")
-print("========================================")
+    monkeypatch.setattr(
+        career,
+        "analyze_resume",
+        lambda path: captured.append(path) or {
+            "resume_text": "",
+            "all_skills": [],
+            "statistics": {},
+            "skill_context": {},
+            "skill_strength": {}
+        }
+    )
+
+    monkeypatch.setattr(
+        career,
+        "recommend_career",
+        lambda text, skills: {
+            "recommendations": [],
+            "best_match": None
+        }
+    )
+
+    monkeypatch.setattr(
+        career,
+        "analyze_skill_gaps",
+        lambda skills: {}
+    )
+
+    career.generate_advanced_career_intelligence(
+        "my_resume.pdf"
+    )
+
+    assert captured == ["my_resume.pdf"]

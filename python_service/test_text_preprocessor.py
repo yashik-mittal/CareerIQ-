@@ -1,34 +1,38 @@
 
-from resume_processor.extractor import extract_text_from_pdf
-
 from resume_processor.text_preprocessor import clean_resume_text
 
 
-# STEP 1: Extract original resume text
-resume_path = "datasets/sample_resume.pdf"
-
-original_text = extract_text_from_pdf(resume_path)
+def test_removes_extra_spaces():
+    assert clean_resume_text("Python    Java") == "Python Java"
 
 
-# STEP 2: Clean resume text
-cleaned_text = clean_resume_text(original_text)
+def test_removes_extra_tabs():
+    assert clean_resume_text("Python\t\tJava") == "Python Java"
 
 
-# STEP 3: Display original text
-print("\n========== ORIGINAL RESUME TEXT ==========")
-
-print(original_text[:1000])
+def test_strips_line_spaces():
+    assert clean_resume_text("  Python  \n  Java  ") == "Python\nJava"
 
 
-# STEP 4: Display cleaned text
-print("\n========== CLEANED RESUME TEXT ==========")
-
-print(cleaned_text[:1000])
+def test_reduces_multiple_blank_lines():
+    assert clean_resume_text("Python\n\n\n\nJava") == "Python\n\nJava"
 
 
-# STEP 5: Compare text lengths
-print("\n========== TEXT COMPARISON ==========")
+def test_removes_leading_and_trailing_whitespace():
+    assert clean_resume_text("  Python and Java  ") == "Python and Java"
 
-print("Original Characters:", len(original_text))
 
-print("Cleaned Characters:", len(cleaned_text))
+def test_preserves_normal_line_breaks():
+    assert clean_resume_text("Python\nJava\nSQL") == "Python\nJava\nSQL"
+
+
+def test_empty_input():
+    assert clean_resume_text("") == ""
+
+
+def test_bullet_symbol_replacement():
+    result = clean_resume_text("• Python\n• Java")
+
+    assert "Python" in result
+    assert "Java" in result
+    assert "•" not in result

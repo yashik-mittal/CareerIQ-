@@ -1,67 +1,116 @@
 
-from resume_processor.advanced_resume_analyzer import analyze_resume
+from resume_processor import advanced_resume_analyzer as analyzer
 
 
-resume_path = "datasets/sample_resume.pdf"
+def setup_mock_pipeline(monkeypatch):
 
-result = analyze_resume(resume_path)
+    monkeypatch.setattr(
+        analyzer,
+        "extract_text_from_pdf",
+        lambda path: "Rahul Sharma Python SQL"
+    )
 
+    monkeypatch.setattr(
+        analyzer,
+        "clean_resume_text",
+        lambda text: text.strip()
+    )
 
-print("\n========================================")
-print("       ADVANCED RESUME ANALYSIS")
-print("========================================")
+    monkeypatch.setattr(
+        analyzer,
+        "detect_resume_sections",
+        lambda text: {"skills": text}
+    )
 
-print("\nALL EXTRACTED SKILLS:")
-print(result["all_skills"])
+    monkeypatch.setattr(
+        analyzer,
+        "analyze_skills_by_section",
+        lambda sections: {
+            "section_wise_skills": {
+                "skills": ["Python", "SQL"]
+            },
+            "all_skills": ["Python", "SQL"]
+        }
+    )
 
-print("\nSKILL STATISTICS:")
-print(result["statistics"])
+    monkeypatch.setattr(
+        analyzer,
+        "categorize_skills",
+        lambda skills: {
+            "Programming": ["Python"],
+            "Database": ["SQL"]
+        }
+    )
 
+    monkeypatch.setattr(
+        analyzer,
+        "generate_skill_statistics",
+        lambda categories: {"total_skills": 2}
+    )
 
-print("\n========================================")
-print("       SKILL CONTEXT ANALYSIS")
-print("========================================")
+    monkeypatch.setattr(
+        analyzer,
+        "analyze_skill_context",
+        lambda text, skills: {
+            "Python": "strong",
+            "SQL": "developing"
+        }
+    )
 
-for item in result["skill_context"]:
-
-    print("\nSkill:", item["skill"])
-    print("Context:", item["context"])
-    print("Evidence:", item["evidence"])
-
-
-print("\n========================================")
-print("       CANDIDATE SKILL STRENGTH")
-print("========================================")
-
-strength = result["skill_strength"]
-
-print("\nOverall Skill Strength:",
-      strength["overall_strength"], "%")
-
-print("Total Skills:", strength["total_skills"])
-
-print("\nSTRONG SKILLS:")
-print(strength["strong_skills"])
-
-print("\nDEVELOPING SKILLS:")
-print(strength["developing_skills"])
-
-print("\nBASIC SKILLS:")
-print(strength["basic_skills"])
-
-
-print("\nINDIVIDUAL SKILL SCORES:")
-
-for item in strength["scored_skills"]:
-
-    print(
-        item["skill"],
-        "-",
-        item["experience_score"],
-        "%"
+    monkeypatch.setattr(
+        analyzer,
+        "calculate_candidate_skill_strength",
+        lambda context: {"overall_strength": 80}
     )
 
 
-print("\n========================================")
-print("       ANALYSIS COMPLETED")
-print("========================================")
+def test_analyze_resume_output_structure(monkeypatch):
+    setup_mock_pipeline(monkeypatch)
+
+    result = analyzer.analyze_resume("sample_resume.pdf")
+
+    required_fields = {
+        "resume_text",
+        "detected_sections",
+        "section_wise_skills",
+        "all_skills",
+        "categorized_skills",
+        "statistics",
+        "skill_context",
+        "skill_strength"
+    }
+
+    assert required_fields.issubset(result.keys())
+
+
+def test_analyze_resume_extracts_skills(monkeypatch):
+    setup_mock_pipeline(monkeypatch)
+
+    result = analyzer.analyze_resume("sample_resume.pdf")
+
+    assert result["all_skills"] == ["Python", "SQL"]
+
+
+def test_analyze_resume_categorizes_skills(monkeypatch):
+    setup_mock_pipeline(monkeypatch)
+
+    result = analyzer.analyze_resume("sample_resume.pdf")
+
+    assert result["categorized_skills"]["Programming"] == ["Python"]
+    assert result["categorized_skills"]["Database"] == ["SQL"]
+
+
+def test_analyze_resume_generates_statistics(monkeypatch):
+    setup_mock_pipeline(monkeypatch)
+
+    result = analyzer.analyze_resume("sample_resume.pdf")
+
+    assert result["statistics"]["total_skills"] == 2
+
+
+def test_analyze_resume_calculates_skill_strength(monkeypatch):
+    setup_mock_pipeline(monkeypatch)
+
+    result = analyzer.analyze_resume("sample_resume.pdf")
+
+    assert result["skill_strength"]["overall_strength"] == 80

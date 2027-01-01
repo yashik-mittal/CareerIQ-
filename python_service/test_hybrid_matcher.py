@@ -1,59 +1,162 @@
 
-from resume_processor.extractor import extract_text_from_pdf
-
-from resume_processor.skill_extractor import extract_skills
-
-from resume_processor.job_config import get_job_description
-
-from resume_processor.hybrid_matcher import calculate_hybrid_match
+from resume_processor import hybrid_matcher
 
 
-# STEP 1: Extract resume text
-resume_path = "datasets/sample_resume.pdf"
+def setup_mocks(monkeypatch):
+    monkeypatch.setattr(
+        hybrid_matcher,
+        "match_resume_with_job",
+        lambda resume_skills, job_skills: {
+            "match_percentage": 80,
+            "matched_skills": ["Python", "SQL"],
+            "missing_skills": ["Power BI"]
+        }
+    )
 
-resume_text = extract_text_from_pdf(resume_path)
-
-
-# STEP 2: Extract resume skills
-resume_skills = extract_skills(resume_text)
-
-
-# STEP 3: Select job role
-selected_role = "Data Analyst"
-
-job_description = get_job_description(selected_role)
-
-
-# STEP 4: Extract required job skills
-job_skills = extract_skills(job_description)
+    monkeypatch.setattr(
+        hybrid_matcher,
+        "calculate_semantic_similarity",
+        lambda resume_text, job_description: 70
+    )
 
 
-# STEP 5: Calculate hybrid matching
-result = calculate_hybrid_match(
-    resume_text,
-    resume_skills,
-    job_description,
-    job_skills
-)
+def test_returns_all_required_fields(monkeypatch):
+    setup_mocks(monkeypatch)
+
+    result = hybrid_matcher.calculate_hybrid_match(
+        "Resume", ["Python"], "Job", ["Python", "SQL"]
+    )
+
+    assert {
+        "skill_score",
+        "semantic_score",
+        "final_score",
+        "category",
+        "matched_skills",
+        "missing_skills"
+    }.issubset(result.keys())
 
 
-# STEP 6: Display results
-print("\n========== HYBRID MATCHING REPORT ==========")
+def test_skill_score(monkeypatch):
+    setup_mocks(monkeypatch)
 
-print("\nSelected Job Role:", selected_role)
+    result = hybrid_matcher.calculate_hybrid_match(
+        "Resume", ["Python"], "Job", ["Python"]
+    )
 
-print("\nSkill Matching Score:", result["skill_score"], "%")
+    assert result["skill_score"] == 80
 
-print("Semantic Matching Score:", result["semantic_score"], "%")
 
-print("\nFinal Matching Score:", result["final_score"], "%")
+def test_semantic_score(monkeypatch):
+    setup_mocks(monkeypatch)
 
-print("Match Category:", result["category"])
+    result = hybrid_matcher.calculate_hybrid_match(
+        "Resume", ["Python"], "Job", ["Python"]
+    )
 
-print("\nMatched Skills:")
+    assert result["semantic_score"] == 70
 
-print(result["matched_skills"])
 
-print("\nMissing Skills:")
+def test_weighted_final_score(monkeypatch):
+    setup_mocks(monkeypatch)
 
-print(result["missing_skills"])
+    result = hybrid_matcher.calculate_hybrid_match(
+        "Resume", ["Python"], "Job", ["Python"]
+    )
+
+    assert result["final_score"] == 77
+
+
+def test_strong_match_category(monkeypatch):
+    setup_mocks(monkeypatch)
+
+    monkeypatch.setattr(
+        hybrid_matcher,
+        "match_resume_with_job",
+        lambda r, j: {
+            "match_percentage": 100,
+            "matched_skills": ["Python"],
+            "missing_skills": []
+        }
+    )
+
+    monkeypatch.setattr(
+        hybrid_matcher,
+        "calculate_semantic_similarity",
+        lambda r, j: 100
+    )
+
+    result = hybrid_matcher.calculate_hybrid_match(
+        "Resume", ["Python"], "Job", ["Python"]
+    )
+
+    assert result["category"] == "Strong Match"
+
+
+def test_moderate_match_category(monkeypatch):
+    setup_mocks(monkeypatch)
+
+    result = hybrid_matcher.calculate_hybrid_match(
+        "Resume", ["Python"], "Job", ["Python"]
+    )
+
+    assert result["category"] == "Moderate Match"
+
+
+def test_low_match_category(monkeypatch):
+    monkeypatch.setattr(
+        hybrid_matcher,
+        "match_resume_with_job",
+        lambda r, j: {
+            "match_percentage": 50,
+            "matched_skills": ["Python"],
+            "missing_skills": ["SQL"]
+        }
+    )
+
+    monkeypatch.setattr(
+        hybrid_matcher,
+        "calculate_semantic_similarity",
+        lambda r, j: 30
+    )
+
+    result = hybrid_matcher.calculate_hybrid_match(
+        "Resume", ["Python"], "Job", ["Python", "SQL"]
+    )
+
+    assert result["category"] == "Low Match"
+
+
+def test_very_low_match_category(monkeypatch):
+    monkeypatch.setattr(
+        hybrid_matcher,
+        "match_resume_with_job",
+        lambda r, j: {
+            "match_percentage": 0,
+            "matched_skills": [],
+            "missing_skills": ["Python"]
+        }
+    )
+
+    monkeypatch.setattr(
+        hybrid_matcher,
+        "calculate_semantic_similarity",
+        lambda r, j: 0
+    )
+
+    result = hybrid_matcher.calculate_hybrid_match(
+        "Resume", [], "Job", ["Python"]
+    )
+
+    assert result["category"] == "Very Low Match"
+
+
+def test_matched_and_missing_skills(monkeypatch):
+    setup_mocks(monkeypatch)
+
+    result = hybrid_matcher.calculate_hybrid_match(
+        "Resume", ["Python", "SQL"], "Job", ["Python", "SQL", "Power BI"]
+    )
+
+    assert result["matched_skills"] == ["Python", "SQL"]
+    assert result["missing_skills"] == ["Power BI"]

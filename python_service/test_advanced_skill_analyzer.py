@@ -1,44 +1,121 @@
 
-from resume_processor.extractor import extract_text_from_pdf
-
-from resume_processor.text_preprocessor import clean_resume_text
-
-from resume_processor.section_detector import detect_resume_sections
-
-from resume_processor.advanced_skill_analyzer import analyze_skills_by_section
+import resume_processor.advanced_skill_analyzer as analyzer
 
 
-# STEP 1: Extract resume text
-resume_path = "datasets/sample_resume.pdf"
+def test_output_structure():
+    result = analyzer.analyze_skills_by_section({})
 
-resume_text = extract_text_from_pdf(resume_path)
-
-
-# STEP 2: Clean resume text
-cleaned_text = clean_resume_text(resume_text)
+    assert "section_wise_skills" in result
+    assert "all_skills" in result
+    assert "total_unique_skills" in result
 
 
-# STEP 3: Detect sections
-sections = detect_resume_sections(cleaned_text)
+def test_target_sections_present():
+    result = analyzer.analyze_skills_by_section({})
+
+    expected = [
+        "Technical Skills",
+        "Projects",
+        "Work Experience"
+    ]
+
+    assert list(result["section_wise_skills"].keys()) == expected
 
 
-# STEP 4: Analyze skills section-wise
-result = analyze_skills_by_section(sections)
+def test_extract_skills_from_technical_section(monkeypatch):
+    monkeypatch.setattr(
+        analyzer,
+        "extract_skills",
+        lambda text: ["Python", "SQL"] if text else []
+    )
+
+    result = analyzer.analyze_skills_by_section({
+        "Technical Skills": "Python and SQL"
+    })
+
+    assert result["section_wise_skills"]["Technical Skills"] == [
+        "Python", "SQL"
+    ]
 
 
-# STEP 5: Display section-wise skills
-print("\n========== SECTION-WISE SKILL ANALYSIS ==========")
+def test_extract_skills_from_projects(monkeypatch):
+    monkeypatch.setattr(
+        analyzer,
+        "extract_skills",
+        lambda text: ["Java"] if text else []
+    )
 
-for section, skills in result["section_wise_skills"].items():
+    result = analyzer.analyze_skills_by_section({
+        "Projects": "Built a Java application"
+    })
 
-    print("\nSECTION:", section)
-
-    print("Skills:", skills)
+    assert result["section_wise_skills"]["Projects"] == ["Java"]
 
 
-# STEP 6: Display all unique skills
-print("\n========== COMPLETE SKILL PROFILE ==========")
+def test_extract_skills_from_work_experience(monkeypatch):
+    monkeypatch.setattr(
+        analyzer,
+        "extract_skills",
+        lambda text: ["Python"] if text else []
+    )
 
-print("All Skills:", result["all_skills"])
+    result = analyzer.analyze_skills_by_section({
+        "Work Experience": "Python developer"
+    })
 
-print("Total Unique Skills:", result["total_unique_skills"])
+    assert result["section_wise_skills"]["Work Experience"] == [
+        "Python"
+    ]
+
+
+def test_unique_skills_across_sections(monkeypatch):
+    monkeypatch.setattr(
+        analyzer,
+        "extract_skills",
+        lambda text: ["Python", "SQL"] if text else []
+    )
+
+    result = analyzer.analyze_skills_by_section({
+        "Technical Skills": "Python SQL",
+        "Projects": "Python SQL",
+        "Work Experience": "Python SQL"
+    })
+
+    assert result["all_skills"] == ["Python", "SQL"]
+    assert result["total_unique_skills"] == 2
+
+
+def test_skills_sorted_alphabetically(monkeypatch):
+    monkeypatch.setattr(
+        analyzer,
+        "extract_skills",
+        lambda text: ["Python", "Java", "Excel"] if text else []
+    )
+
+    result = analyzer.analyze_skills_by_section({
+        "Technical Skills": "Some skills"
+    })
+
+    assert result["all_skills"] == ["Excel", "Java", "Python"]
+
+
+def test_empty_sections():
+    result = analyzer.analyze_skills_by_section({})
+
+    assert result["all_skills"] == []
+    assert result["total_unique_skills"] == 0
+
+
+def test_missing_target_sections(monkeypatch):
+    monkeypatch.setattr(
+        analyzer,
+        "extract_skills",
+        lambda text: ["Python"] if text else []
+    )
+
+    result = analyzer.analyze_skills_by_section({
+        "Education": "Computer Science"
+    })
+
+    assert result["all_skills"] == []
+    assert result["total_unique_skills"] == 0
