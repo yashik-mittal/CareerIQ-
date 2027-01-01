@@ -1,100 +1,144 @@
-# CareerIQ – Career Intelligence Platform
+# CareerIQ – AI-Powered Career Intelligence Platform
 
-An AI-powered career intelligence platform that analyzes resumes, identifies skill gaps, compares job roles, and recommends personalized learning roadmaps.
+CareerIQ is a full-stack AI-powered career intelligence platform designed to help students and job seekers understand their career readiness. It analyzes PDF resumes, extracts technical skills, identifies skill gaps, compares candidates with job roles, and generates personalized learning recommendations.
 
 ## Project Overview
 
-CareerIQ helps students and job seekers understand their career readiness through resume analysis and intelligent career recommendations.
+CareerIQ combines a React frontend, Java Spring Boot backend, and Python-based AI analysis service to provide an integrated career assessment experience.
 
-Users can upload their resumes, explore extracted skills, compare their profiles against different job roles, and identify skills they need to develop.
+Users can upload resumes, explore their technical skill profiles, evaluate job-role compatibility, receive learning recommendations, and access previously saved analyses.
 
 ## Key Features
 
-- **User Authentication:** Secure registration and login using JWT authentication.
+- **JWT Authentication:** Secure user registration and login.
 - **Resume Analysis:** Upload and analyze PDF resumes.
-- **Skill Intelligence:** Extract and categorize technical skills.
-- **Job Matching:** Compare extracted skills with job role requirements.
-- **Skill Gap Analysis:** Identify missing skills.
-- **Career Roadmap:** Receive learning recommendations based on skill gaps.
-- **Resume History:** Save, view, and delete previous resume analyses.
-- **PDF Reports:** Download resume analysis reports.
-- **Profile Management:** Update profile information and change passwords.
+- **Skill Intelligence:** Extract, categorize, and evaluate technical skills.
+- **Job Matching:** Compare candidate skills with different job roles.
+- **Skill Gap Analysis:** Identify missing or underdeveloped skills.
+- **Career Roadmap:** Generate personalized learning recommendations.
+- **Resume History:** Save, view, refresh, and delete previous analyses.
+- **PDF Reports:** Generate downloadable resume analysis reports.
+- **Profile Management:** Access and manage user profile information.
 
 ## Technology Stack
 
 | Component | Technologies |
 |---|---|
 | Frontend | React, Vite, JavaScript, CSS |
-| UI & Animation | GSAP, Lucide React |
+| UI and Animation | GSAP, Lucide React |
 | Backend | Java, Spring Boot |
-| AI/Analysis Service | Python, FastAPI |
+| AI Analysis Service | Python, FastAPI |
 | Database | MySQL |
 | Authentication | JWT |
+| Python Testing | Pytest |
 | Build Tools | Maven, npm |
 
-## Project Architecture
+## System Architecture
+
+```text
+                  CAREERIQ PLATFORM
+
+                    React Frontend
+                    (Vite + React)
+                          |
+                          |
+                 Java Spring Boot API
+                    (REST + JWT)
+                          |
+                +---------+---------+
+                |                   |
+                |                   |
+           MySQL Database      Python FastAPI
+           (User & History)    (AI Analysis)
+                                    |
+                          +---------+---------+
+                          |         |         |
+                       Resume    Job Match   Learning
+                       Analysis  & Skill Gap Recommendations
+```
+
+### Project Structure
 
 ```text
 CareerIntelligence/
-│
-├── frontend/
-│   ├── src/
-│   ├── public/
-│   └── package.json
-│
-├── java_backend/
-│   └── career-backend/
-│       ├── src/
-│       └── pom.xml
-│
-├── python_service/
-│   ├── api.py
-│   ├── advanced_resume_analyzer.py
-│   ├── job_comparator.py
-│   └── learning_recommender.py
-│
-├── datasets/
-│   └── sample_resume.pdf
-│
-├── venv/
-│
-└── README.md
+|
+|-- frontend/
+|   |-- src/
+|   |-- public/
+|   |-- package.json
+|
+|-- java_backend/
+|   |-- career-backend/
+|       |-- src/
+|       |-- pom.xml
+|
+|-- python_service/
+|   |-- api.py
+|   |-- requirements.txt
+|   |-- resume_processor/
+|   |-- test_*.py
+|   |-- *_demo.py
+|
+|-- datasets/
+|   |-- sample_resume.pdf
+|
+|-- README.md
 ```
 
 ## Installation and Setup
 
 ### Prerequisites
 
+Install the following tools:
+
 - Java JDK
-- Python
+- Python 3
 - Node.js and npm
-- MySQL
+- MySQL Server
 - Maven
 - Git
 
 ### 1. Clone the Repository
 
 ```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
-cd CareerIntelligence
+git clone https://github.com/yashik-mittal/CareerIQ-.git
+cd CareerIQ-
 ```
 
-### 2. Configure Environment Variables
+### 2. Set Up Python Dependencies
 
-Set these variables in the CMD terminal before starting the Java backend:
+From the project root, run:
+
+```cmd
+python -m venv venv
+venv\Scripts\activate
+python -m pip install -r python_service\requirements.txt
+```
+
+### 3. Configure MySQL and Environment Variables
+
+Create or configure your MySQL database:
+
+`career_intelligence_db`
+
+Set the following environment variables in the CMD terminal used to start the Java backend:
 
 ```cmd
 set DB_URL=jdbc:mysql://localhost:3306/career_intelligence_db?createDatabaseIfNotExist=true
 set DB_USERNAME=root
 set DB_PASSWORD=YOUR_MYSQL_PASSWORD
 set JWT_SECRET=YOUR_GENERATED_SECRET
+```
 
-### 3. Start the Python Service
+Replace the placeholder values with your own credentials. Never commit passwords, tokens, or secret keys to GitHub.
+
+Keep the Java backend terminal open after setting these variables.
+
+### 4. Start the Python Analysis Service
 
 Open Terminal 1 in the project root:
 
-```bash
-venv\Scripts\activate
+```cmd
 venv\Scripts\python.exe -m uvicorn python_service.api:app --reload
 ```
 
@@ -102,16 +146,16 @@ Python API:
 
 `http://127.0.0.1:8000`
 
-API documentation:
+Interactive API documentation:
 
 `http://127.0.0.1:8000/docs`
 
-### 4. Start the Java Backend
+### 5. Start the Java Backend
 
-Open Terminal 2:
+Open Terminal 2 in the project root:
 
-```bash
-cd java_backend/career-backend
+```cmd
+cd java_backend\career-backend
 mvn spring-boot:run
 ```
 
@@ -119,57 +163,14 @@ Java backend:
 
 `http://localhost:8080`
 
-### 5. Start the React Frontend
+### 6. Start the React Frontend
 
-Open Terminal 3:
+Open Terminal 3 in the project root:
 
-```bash
+```cmd
 cd frontend
 npm install
 npm run dev
 ```
 
-Open the frontend using the URL displayed in the terminal, normally:
-
-`http://localhost:5173`
-
-## Main API Endpoints
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| POST | `/api/auth/register` | Register a user |
-| POST | `/api/auth/login` | Login |
-| GET | `/api/profile` | Get profile |
-| PUT | `/api/profile` | Update profile |
-| PUT | `/api/profile/change-password` | Change password |
-| POST | `/api/analyze-resume` | Analyze resume |
-| GET | `/api/history` | Get resume history |
-
-Protected endpoints require JWT authentication.
-
-## Application Workflow
-
-1. User registers or logs in.
-2. User uploads a PDF resume.
-3. Java backend communicates with the Python analysis service.
-4. Python extracts skills and performs career analysis.
-5. Job matching and skill-gap analysis are generated.
-6. Learning recommendations are displayed.
-7. Analysis is saved in MySQL.
-8. User can revisit previous analyses and download reports.
-
-## Future Enhancements
-
-- Integration with live job market data.
-- More advanced AI-based resume recommendations.
-- Personalized interview preparation.
-- Resume scoring and improvement suggestions.
-- Additional career domains and job roles.
-
-## Author
-
-Developed as a full-stack AI-powered career intelligence project.
-
----
-
-**CareerIQ – Understand Your Skills. Discover Your Career.**
+Open the local frontend
